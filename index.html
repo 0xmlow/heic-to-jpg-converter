@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HEIC to JPEG Converter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    color: #86868b;
+    font-size: 15px;
+    margin-bottom: 32px;
+  }
+
+  .drop-zone {
+    width: 100%;
+    max-width: 600px;
+    border: 2px dashed #c7c7cc;
+    border-radius: 16px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #fff;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #0071e3;
+    background: #f0f5ff;
+  }
+
+  .drop-zone-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+
+  .drop-zone-text {
+    font-size: 17px;
+    color: #1d1d1f;
+    margin-bottom: 8px;
+  }
+
+  .drop-zone-hint {
+    font-size: 13px;
+    color: #86868b;
+  }
+
+  input[type="file"] { display: none; }
+
+  .quality-control {
+    width: 100%;
+    max-width: 600px;
+    margin-top: 20px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .quality-control label {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .quality-control input[type="range"] {
+    flex: 1;
+    accent-color: #0071e3;
+  }
+
+  .quality-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0071e3;
+    min-width: 40px;
+    text-align: right;
+  }
+
+  .results {
+    width: 100%;
+    max-width: 600px;
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .file-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .file-card img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f5f5f7;
+  }
+
+  .file-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .file-name {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-status {
+    font-size: 12px;
+    color: #86868b;
+    margin-top: 2px;
+  }
+
+  .file-status.error { color: #ff3b30; }
+  .file-status.done { color: #34c759; }
+
+  .download-btn {
+    background: #0071e3;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+
+  .download-btn:hover { background: #0060c0; }
+
+  .download-all-btn {
+    width: 100%;
+    max-width: 600px;
+    margin-top: 8px;
+    background: #1d1d1f;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: none;
+  }
+
+  .download-all-btn:hover { background: #333; }
+
+  .spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #e5e5ea;
+    border-top-color: #0071e3;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<h1>HEIC to JPEG</h1>
+<p class="subtitle">Drop your HEIC files below to convert them instantly</p>
+
+<div class="drop-zone" id="dropZone">
+  <div class="drop-zone-icon">📷</div>
+  <div class="drop-zone-text">Drag and drop HEIC files here</div>
+  <div class="drop-zone-hint">or click to browse</div>
+</div>
+<input type="file" id="fileInput" accept=".heic,.HEIC,.heif,.HEIF" multiple>
+
+<div class="quality-control">
+  <label for="quality">JPEG Quality</label>
+  <input type="range" id="quality" min="0.1" max="1" step="0.05" value="0.92">
+  <span class="quality-value" id="qualityValue">92%</span>
+</div>
+
+<div class="results" id="results"></div>
+<button class="download-all-btn" id="downloadAll">Download All</button>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const results = document.getElementById('results');
+const qualitySlider = document.getElementById('quality');
+const qualityValue = document.getElementById('qualityValue');
+const downloadAllBtn = document.getElementById('downloadAll');
+
+const convertedFiles = [];
+
+qualitySlider.addEventListener('input', () => {
+  qualityValue.textContent = Math.round(qualitySlider.value * 100) + '%';
+});
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+
+dropZone.addEventListener('dragleave', () => {
+  dropZone.classList.remove('dragover');
+});
+
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+
+fileInput.addEventListener('change', () => {
+  handleFiles(fileInput.files);
+  fileInput.value = '';
+});
+
+function handleFiles(files) {
+  for (const file of files) {
+    convertFile(file);
+  }
+}
+
+async function convertFile(file) {
+  const card = document.createElement('div');
+  card.className = 'file-card';
+
+  const thumb = document.createElement('img');
+  thumb.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"><rect fill="%23f5f5f7" width="56" height="56" rx="8"/></svg>';
+
+  const info = document.createElement('div');
+  info.className = 'file-info';
+
+  const name = document.createElement('div');
+  name.className = 'file-name';
+  name.textContent = file.name;
+
+  const status = document.createElement('div');
+  status.className = 'file-status';
+  status.textContent = 'Converting...';
+
+  info.appendChild(name);
+  info.appendChild(status);
+
+  const spinner = document.createElement('div');
+  spinner.className = 'spinner';
+
+  card.appendChild(thumb);
+  card.appendChild(info);
+  card.appendChild(spinner);
+  results.appendChild(card);
+
+  try {
+    const quality = parseFloat(qualitySlider.value);
+    const blob = await heic2any({
+      blob: file,
+      toType: 'image/jpeg',
+      quality: quality
+    });
+
+    const resultBlob = Array.isArray(blob) ? blob[0] : blob;
+    const url = URL.createObjectURL(resultBlob);
+    const jpegName = file.name.replace(/\.heic$/i, '').replace(/\.heif$/i, '') + '.jpg';
+
+    thumb.src = url;
+    status.textContent = formatSize(resultBlob.size);
+    status.className = 'file-status done';
+
+    const btn = document.createElement('button');
+    btn.className = 'download-btn';
+    btn.textContent = 'Download';
+    btn.addEventListener('click', () => downloadFile(url, jpegName));
+
+    card.removeChild(spinner);
+    card.appendChild(btn);
+
+    convertedFiles.push({ url, name: jpegName });
+
+    if (convertedFiles.length > 1) {
+      downloadAllBtn.style.display = 'block';
+    }
+  } catch (err) {
+    status.textContent = 'Conversion failed -- ' + (err.message || 'unknown error');
+    status.className = 'file-status error';
+    card.removeChild(spinner);
+  }
+}
+
+function downloadFile(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+downloadAllBtn.addEventListener('click', () => {
+  convertedFiles.forEach(f => downloadFile(f.url, f.name));
+});
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+</script>
+</body>
+</html>
