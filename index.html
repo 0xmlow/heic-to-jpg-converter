@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HEIC to JPEG Converter</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<script type="module">
+import { heicTo } from 'https://cdn.jsdelivr.net/npm/heic-to/dist/heic-to.min.js';
+window.heicTo = heicTo;
+</script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -284,13 +287,11 @@ async function convertFile(file) {
 
   try {
     const quality = parseFloat(qualitySlider.value);
-    const blob = await heic2any({
+    const resultBlob = await heicTo({
       blob: file,
-      toType: 'image/jpeg',
+      type: 'image/jpeg',
       quality: quality
     });
-
-    const resultBlob = Array.isArray(blob) ? blob[0] : blob;
     const url = URL.createObjectURL(resultBlob);
     const jpegName = file.name.replace(/\.heic$/i, '').replace(/\.heif$/i, '') + '.jpg';
 
